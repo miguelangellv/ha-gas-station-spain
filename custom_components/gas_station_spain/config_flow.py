@@ -11,6 +11,7 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
+    TextSelector,
     SelectSelector,
     SelectSelectorConfig,
     SelectOptionDict,
@@ -28,7 +29,11 @@ from .const import (
     CONF_PRODUCT,
     CONF_PROVINCE,
     CONF_MUNICIPALITY,
+    CONF_POSTAL_CODE,
+    CONF_RADIUS,
+    CONF_STATIONS,
 )
+from .search import InvalidPostalCode, NoStationsForPostalCode, stations_near_postal_code
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +49,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     show_in_map: bool
     fixed_discount: float
     percentage_discount: float
+    postal_code: str | None = None
+    radius: float
+    station_ids: list[str] | None = None
 
     @staticmethod
     @callback
@@ -63,6 +71,73 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Search by postal code, or by province and municipality."""
+        return self.async_show_menu(step_id="user", menu_options=["postal_code", "province"])
+
+    async def async_step_postal_code(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Postal code and radius: all products of the selected stations."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                nearby = await stations_near_postal_code(user_input[CONF_POSTAL_CODE], float(user_input[CONF_RADIUS]))
+            except InvalidPostalCode:
+                errors[CONF_POSTAL_CODE] = "invalid_postal_code"
+            except NoStationsForPostalCode:
+                errors[CONF_POSTAL_CODE] = "unknown_postal_code"
+            except (GasStationServerUnavailableException, ConnectionError, TimeoutError, OSError):
+                errors["base"] = "server_unavailable"
+            else:
+                configured = {
+                    str(station)
+                    for entry in self._async_current_entries(include_ignore=False)
+                    for station in [*entry.data.get(CONF_STATIONS, []), entry.data.get(CONF_STATION)]
+                    if station is not None
+                }
+                self._nearby = [n for n in nearby if str(n.station.id) not in configured]
+                if not self._nearby:
+                    errors["base"] = "no_stations"
+                else:
+                    self.postal_code = user_input[CONF_POSTAL_CODE].strip()
+                    self.radius = float(user_input[CONF_RADIUS])
+                    return await self.async_step_stations()
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_POSTAL_CODE): TextSelector(),
+                vol.Required(CONF_RADIUS, default=5): NumberSelector(
+                    NumberSelectorConfig(min=1, max=50, step=1, unit_of_measurement="km", mode=NumberSelectorMode.BOX)
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="postal_code",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
+            last_step=False,
+        )
+
+    async def async_step_stations(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Select one or more of the stations found, nearest first."""
+        if user_input is not None:
+            self.station_ids = user_input[CONF_STATIONS]
+            return await self.async_step_options()
+        options = [
+            SelectOptionDict(
+                label=f"{n.station.marquee} - {n.station.address}, {n.station.municipality} ({n.distance:.1f} km)",
+                value=str(n.station.id),
+            )
+            for n in self._nearby
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_STATIONS): SelectSelector(
+                    SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
+                )
+            }
+        )
+        return self.async_show_form(step_id="stations", data_schema=schema, last_step=False)
+
+    async def async_step_province(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Province and product, one product of one station per entry."""
         if user_input is not None:
             self.product_id = user_input[CONF_PRODUCT]
             self.province_id = user_input[CONF_PROVINCE]
@@ -91,7 +166,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, last_step=False)
+        return self.async_show_form(step_id="province", data_schema=schema, last_step=False)
 
     async def async_step_municipality(self, user_input: dict[str, Any] | None = None):
         """Municipality selection."""
@@ -153,6 +228,18 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self.show_in_map = user_input[CONF_SHOW_IN_MAP]
             self.fixed_discount = user_input[CONF_FIXED_DISCOUNT]
             self.percentage_discount = user_input[CONF_PERCENTAGE_DISCOUNT]
+            if self.station_ids is not None:
+                return self.async_create_entry(
+                    title=f"{self.postal_code} ({len(self.station_ids)})",
+                    data={
+                        CONF_POSTAL_CODE: self.postal_code,
+                        CONF_RADIUS: self.radius,
+                        CONF_STATIONS: self.station_ids,
+                        CONF_FIXED_DISCOUNT: self.fixed_discount,
+                        CONF_PERCENTAGE_DISCOUNT: self.percentage_discount,
+                        CONF_SHOW_IN_MAP: self.show_in_map,
+                    },
+                )
             station = await self._handle_api_call(gss.get_gas_station, self.station_id)
             if station is None:
                 return self.async_abort(reason="server_unavailable")

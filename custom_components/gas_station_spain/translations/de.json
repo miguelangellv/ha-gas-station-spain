@@ -1,0 +1,81 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Gerät ist bereits eingerichtet",
+      "server_unavailable": "Die Website mit den Kraftstoffpreisen ist gerade nicht erreichbar, bitte später erneut versuchen."
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Ungültige Anmeldedaten",
+      "unknown": "Unerwarteter Fehler",
+      "server_unavailable": "Die Website mit den Kraftstoffpreisen ist gerade nicht erreichbar, bitte später erneut versuchen.",
+      "invalid_postal_code": "Bitte eine spanische Postleitzahl mit 5 Ziffern eingeben.",
+      "unknown_postal_code": "Keine Tankstelle hat diese Postleitzahl, bitte eine benachbarte versuchen.",
+      "no_stations": "Keine Tankstellen (oder nur bereits hinzugefügte) in diesem Umkreis."
+    },
+    "step": {
+      "user": {
+        "title": "Tankstellen in Spanien",
+        "description": "Wie möchtest Du die Tankstelle finden?",
+        "menu_options": {
+          "postal_code": "Nach Postleitzahl (alle Sorten)",
+          "province": "Nach Provinz und Gemeinde (eine Sorte)"
+        }
+      },
+      "postal_code": {
+        "title": "Tankstellen in Spanien",
+        "description": "Alle Tankstellen im Umkreis werden aufgelistet, die nächste zuerst.",
+        "data": {
+          "postal_code": "Postleitzahl",
+          "radius": "Umkreis"
+        }
+      },
+      "stations": {
+        "title": "Tankstellen in Spanien",
+        "description": "Jede gewählte Tankstelle wird mit einem Sensor für jede Sorte angelegt, die sie führt.",
+        "data": {
+          "stations": "Tankstellen auswählen"
+        }
+      },
+      "province": {
+        "title": "Tankstellen in Spanien",
+        "data": {
+          "province": "Provinz auswählen",
+          "product": "Sorte auswählen"
+        }
+      },
+      "municipality": {
+        "title": "Tankstellen in Spanien",
+        "data": {
+          "municipality": "Gemeinde auswählen"
+        }
+      },
+      "station": {
+        "title": "Tankstellen in Spanien",
+        "data": {
+          "station": "Tankstelle auswählen"
+        }
+      },
+      "options": {
+        "title": "Tankstellen in Spanien",
+        "data": {
+          "fixed_discount": "Fester Rabatt",
+          "percentage_discount": "Rabatt in Prozent",
+          "show_in_map": "Auf der Karte zeigen"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tankstellen in Spanien",
+        "data": {
+          "fixed_discount": "Fester Rabatt",
+          "percentage_discount": "Rabatt in Prozent",
+          "show_in_map": "Auf der Karte zeigen"
+        }
+      }
+    }
+  }
+}
