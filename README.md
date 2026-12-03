@@ -41,6 +41,11 @@ Una vez configurado, tendrás la integración con la entidad que muestre el prec
 
 Puedes añadir varias configuraciones para controlar varios precios (distintas gasolineras y distintos combustibles).
 
+### Por código postal
+
+También puedes buscar por código postal: indicas el código postal y un radio, y eliges una o varias gasolineras de la lista
+(la más cercana primero). Cada gasolinera se añade como dispositivo con un sensor por cada combustible que vende.
+
 ## Videotutorial
 
 [![Gasolineras de España](http://img.youtube.com/vi/wu5H5-QZyyA/0.jpg)](http://www.youtube.com/watch?v=wu5H5-QZyyA)
@@ -50,3 +55,6 @@ Puedes añadir varias configuraciones para controlar varios precios (distintas g
 Los datos provienen de la [fuente oficial del Gobierno de España](https://geoportalgasolineras.es/geoportal-instalaciones/Inicio).
 
 Este componente se limita a acceder a la API pública para mostrar la información proporcionada.
+
+La ubicación de los códigos postales procede de [GeoNames](https://www.geonames.org) (licencia
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

@@ -10,7 +10,7 @@
       "unknown": "Unexpected error",
       "server_unavailable": "The fuel prices website is not operational at this time, please try again later.",
       "invalid_postal_code": "Enter a Spanish postal code with 5 digits.",
-      "unknown_postal_code": "No gas station has this postal code, try a nearby one.",
+      "unknown_postal_code": "This postal code is unknown, try a nearby one.",
       "no_stations": "No gas stations (or only already added ones) within this radius."
     },
     "step": {

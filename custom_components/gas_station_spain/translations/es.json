@@ -10,7 +10,7 @@
       "unknown": "Error inesperado",
       "server_unavailable": "La página web con los precios del combustible no está operativa en estos momentos, pruebe más tarde.",
       "invalid_postal_code": "Introduce un código postal español de 5 dígitos.",
-      "unknown_postal_code": "Ninguna gasolinera tiene este código postal, prueba uno cercano.",
+      "unknown_postal_code": "Este código postal es desconocido, prueba uno cercano.",
       "no_stations": "No hay gasolineras (o solo las ya añadidas) dentro de este radio."
     },
     "step": {

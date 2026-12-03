@@ -10,7 +10,7 @@
       "unknown": "Unerwarteter Fehler",
       "server_unavailable": "Die Website mit den Kraftstoffpreisen ist gerade nicht erreichbar, bitte später erneut versuchen.",
       "invalid_postal_code": "Bitte eine spanische Postleitzahl mit 5 Ziffern eingeben.",
-      "unknown_postal_code": "Keine Tankstelle hat diese Postleitzahl, bitte eine benachbarte versuchen.",
+      "unknown_postal_code": "Diese Postleitzahl ist unbekannt, bitte eine benachbarte versuchen.",
       "no_stations": "Keine Tankstellen (oder nur bereits hinzugefügte) in diesem Umkreis."
     },
     "step": {

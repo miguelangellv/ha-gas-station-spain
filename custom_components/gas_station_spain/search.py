@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+import gzip
 from math import asin, cos, radians, sin, sqrt
+from pathlib import Path
 
 import gas_station_spain_api as gss
 from gas_station_spain_api.gas_station import GasStation
@@ -67,12 +69,35 @@ _NEIGHBOURS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Location of each postal code, from GeoNames (CC BY 4.0, https://www.geonames.org),
+# built by scripts/build_postal_codes.py
+_POSTAL_CODES_FILE = Path(__file__).parent / "postal_codes.csv.gz"
+_postal_codes: dict[str, tuple[float, float]] | None = None
+
+
+def _load_postal_codes() -> dict[str, tuple[float, float]]:
+    codes = {}
+    with gzip.open(_POSTAL_CODES_FILE, "rt", encoding="ascii") as file:
+        for line in file:
+            if not line.startswith("#"):
+                code, lat, lon = line.rstrip().split(",")
+                codes[code] = (float(lat), float(lon))
+    return codes
+
+
+async def _postal_code_location(postal_code: str) -> tuple[float, float] | None:
+    global _postal_codes  # pylint: disable=global-statement  # loaded once, on first use
+    if _postal_codes is None:
+        _postal_codes = await asyncio.get_running_loop().run_in_executor(None, _load_postal_codes)
+    return _postal_codes.get(postal_code)
+
+
 class InvalidPostalCode(ValueError):
     """Not a Spanish postal code."""
 
 
 class NoStationsForPostalCode(LookupError):
-    """No station shares the postal code, so its location is unknown."""
+    """The location of the postal code is unknown."""
 
 
 @dataclass
@@ -98,16 +123,17 @@ def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * 6371.0 * asin(sqrt(a))
 
 
-def _center(stations: list[GasStation], postal_code: str) -> tuple[float, float]:
-    """Mean location of the stations with this postal code (or its first four digits)."""
-    for length in (5, 4):
-        same = [s for s in stations if (s.postal_code or "").startswith(postal_code[:length])]
-        if same:
-            return (
-                sum(s.latitude for s in same) / len(same),
-                sum(s.longitude for s in same) / len(same),
-            )
-    raise NoStationsForPostalCode(postal_code)
+async def _center(stations: list[GasStation], postal_code: str) -> tuple[float, float]:
+    """Location of the postal code, else the mean location of its stations."""
+    if location := await _postal_code_location(postal_code):
+        return location
+    same = [s for s in stations if s.postal_code == postal_code]
+    if not same:
+        raise NoStationsForPostalCode(postal_code)
+    return (
+        sum(s.latitude for s in same) / len(same),
+        sum(s.longitude for s in same) / len(same),
+    )
 
 
 async def stations_near_postal_code(postal_code: str, radius: float) -> list[NearbyStation]:
@@ -119,7 +145,7 @@ async def stations_near_postal_code(postal_code: str, radius: float) -> list[Nea
     """
     province = province_of(postal_code)
     stations = await gss.get_gas_stations(province_id=int(province))
-    center = _center(stations, postal_code.strip())
+    center = await _center(stations, postal_code.strip())
     results = await asyncio.gather(
         *(gss.get_gas_stations(province_id=int(p)) for p in _NEIGHBOURS[province]),
         return_exceptions=True,

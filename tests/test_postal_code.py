@@ -5,15 +5,6 @@
 from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 
-from gas_station_spain_api.gas_station import GasStation
-from gas_station_spain_api.exceptions import GasStationServerUnavailableException
-from homeassistant import config_entries
-from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import device_registry as dr, entity_registry as er
-import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.gas_station_spain import search
 from custom_components.gas_station_spain.const import (
     CONF_FIXED_DISCOUNT,
@@ -25,6 +16,15 @@ from custom_components.gas_station_spain.const import (
     CONF_STATIONS,
     DOMAIN,
 )
+from gas_station_spain_api.exceptions import GasStationServerUnavailableException
+from gas_station_spain_api.gas_station import GasStation
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 BASE = GasStation(
     id=1,
@@ -43,6 +43,13 @@ STATIONS = [
     replace(BASE, id=3, latitude=39.585, longitude=2.650, postal_code="07002", marquee="Cepsa"),
     replace(BASE, id=4, latitude=39.80, longitude=2.70, postal_code="07100", municipality="Sóller"),
 ]
+
+
+@pytest.fixture(autouse=True)
+def postal_code_table():
+    """A small GeoNames table instead of the bundled one."""
+    with patch.object(search, "_postal_codes", {"07009": (39.575, 2.652), "28001": (40.42, -3.70)}):
+        yield
 
 
 @pytest.fixture
@@ -69,14 +76,22 @@ async def test_nearest_first_within_radius(mock_stations):
     mock_stations.assert_awaited_once_with(province_id=7)
 
 
-async def test_unknown_postal_code_uses_first_four_digits(mock_stations):
-    nearby = await search.stations_near_postal_code("07009", 3)
+async def test_postal_code_location_from_geonames(mock_stations):
+    # 07009 has no station; its GeoNames location is between 1/2 and 3
+    nearby = await search.stations_near_postal_code("07009", 2)
     assert {n.station.id for n in nearby} == {1, 2, 3}
 
 
-async def test_postal_code_without_any_station(mock_stations):
+async def test_unknown_postal_code(mock_stations):
     with pytest.raises(search.NoStationsForPostalCode):
         await search.stations_near_postal_code("07800", 5)
+
+
+async def test_bundled_table_has_the_postal_codes():
+    codes = search._load_postal_codes()  # pylint: disable=protected-access
+    assert len(codes) > 10000
+    assert codes["17173"] == pytest.approx((42.0858, 2.5411))
+    assert codes["07001"] == pytest.approx((39.5694, 2.6502))
 
 
 async def test_neighbours_are_searched_and_failures_left_out():

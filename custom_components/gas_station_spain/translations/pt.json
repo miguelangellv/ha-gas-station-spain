@@ -10,7 +10,7 @@
       "unknown": "Erro desconhecido",
       "server_unavailable": "O site de preços de combustível não está operacional neste momento, por favor tente mais tarde.",
       "invalid_postal_code": "Introduza um código postal espanhol de 5 dígitos.",
-      "unknown_postal_code": "Nenhum posto tem este código postal, experimente um próximo.",
+      "unknown_postal_code": "Este código postal é desconhecido, experimente um próximo.",
       "no_stations": "Não há postos (ou apenas os já adicionados) dentro deste raio."
     },
     "step": {
