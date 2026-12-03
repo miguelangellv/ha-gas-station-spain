@@ -27,7 +27,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+import aiohttp
 import gas_station_spain_api as gss
+from gas_station_spain_api import GasStationServerUnavailableException
 from gas_station_spain_api.gas_station import GasStation, Product
 
 from .const import (
@@ -230,6 +232,9 @@ async def _async_setup_stations(hass: HomeAssistant, entry: ConfigEntry, async_a
     async_add_entities(sensors)
 
 
+RETRY_MINUTES = 15
+
+
 class StationCoordinator(DataUpdateCoordinator):
     """All prices of one station."""
 
@@ -243,11 +248,26 @@ class StationCoordinator(DataUpdateCoordinator):
         )
         self.gas_station_id = gas_station_id
         self.station: GasStation | None = None
+        self._server_unavailable = False
 
     async def _async_update_data(self):
-        if self.station is None:
-            self.station = await gss.get_gas_station(self.gas_station_id)
-        return {"prices": await gss.get_prices(self.gas_station_id)}
+        try:
+            if self.station is None:
+                self.station = await gss.get_gas_station(self.gas_station_id)
+            prices = await gss.get_prices(self.gas_station_id)
+        except (GasStationServerUnavailableException, aiohttp.ClientError, TimeoutError) as err:
+            # The website is down now and then (often at night): keep the last
+            # prices, log it once and try again sooner than usual.
+            if not self._server_unavailable:
+                self._server_unavailable = True
+                _LOGGER.warning("Prices of station=%s not available, keeping the last prices: %s", self.gas_station_id, err)
+            self.update_interval = timedelta(minutes=RETRY_MINUTES)
+            return self.data or {"prices": {}}
+        if self._server_unavailable:
+            self._server_unavailable = False
+            _LOGGER.info("Prices of station=%s are available again", self.gas_station_id)
+        self.update_interval = timedelta(hours=UPDATE_INTERVAL)
+        return {"prices": prices}
 
 
 class StationProductSensor(GasStationSensor):

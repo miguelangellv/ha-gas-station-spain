@@ -16,6 +16,7 @@ from custom_components.gas_station_spain.const import (
     CONF_STATIONS,
     DOMAIN,
 )
+from custom_components.gas_station_spain.sensor import StationProductSensor
 from gas_station_spain_api.exceptions import GasStationServerUnavailableException
 from gas_station_spain_api.gas_station import GasStation
 import pytest
@@ -246,3 +247,28 @@ async def test_registered_products_survive_an_unavailable_server(hass: HomeAssis
         await hass.async_block_till_done()
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     assert [e.unique_id for e in entities] == ["1_4"]
+
+
+async def test_unavailable_website_keeps_prices_and_retries_sooner(hass: HomeAssistant, caplog):
+    entry = _entry(hass)
+    prices = AsyncMock(return_value={4: 1.869})
+    with (
+        patch("custom_components.gas_station_spain.sensor.gss.get_gas_station", AsyncMock(return_value=BASE)),
+        patch("custom_components.gas_station_spain.sensor.gss.get_prices", prices),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, "1_4")
+        state = hass.states.get(entity_id)
+        assert float(state.state) == pytest.approx(1.769)
+
+        prices.side_effect = GasStationServerUnavailableException(503)
+        coordinators = [e.coordinator for e in hass.data["entity_components"]["sensor"].entities if isinstance(e, StationProductSensor)]
+        await coordinators[0].async_refresh()
+        await coordinators[0].async_refresh()
+        await hass.async_block_till_done()
+    state = hass.states.get(entity_id)
+    assert float(state.state) == pytest.approx(1.769)
+    assert coordinators[0].update_interval.total_seconds() == 15 * 60
+    assert len([r for r in caplog.records if r.levelname == "WARNING" and "not available" in r.message]) == 1
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
