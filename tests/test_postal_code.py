@@ -30,7 +30,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 BASE = GasStation(
     id=1,
     marquee="Repsol",
-    address="Calle A 1",
+    address="CALLE A 1",
     province="BALEARS (ILLES)",
     latitude=39.570,
     longitude=2.650,
@@ -272,3 +272,20 @@ async def test_unavailable_website_keeps_prices_and_retries_sooner(hass: HomeAss
     assert coordinators[0].update_interval.total_seconds() == 15 * 60
     assert len([r for r in caplog.records if r.levelname == "WARNING" and "not available" in r.message]) == 1
     assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "formatted"),
+    [
+        ("CALLE CRUZ, S/N", "Calle Cruz, s/n"),
+        ("RDA. FORT ROIG, 21 (URB. MONTJUIC)", "Rda. Fort Roig, 21 (Urb. Montjuic)"),
+        ("CARRETERA N-IIA KM. 719,4", "Carretera N-IIA km. 719,4"),
+        ("CARRETERA GE-533 KM. 0,3", "Carretera GE-533 km. 0,3"),
+        ("CALLE ANTIGA CARRETERA D'AMER, 2", "Calle Antiga Carretera d'Amer, 2"),
+        ("AVENIDA DE LA PAU, S/N", "Avenida de la Pau, s/n"),
+        ("CALLE CARLOS III, 5", "Calle Carlos III, 5"),
+        ("Sarria De Ter", "Sarria de Ter"),
+    ],
+)
+def test_format_address(raw, formatted):
+    assert search.format_address(raw) == formatted

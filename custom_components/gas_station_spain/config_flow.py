@@ -33,7 +33,7 @@ from .const import (
     CONF_RADIUS,
     CONF_STATIONS,
 )
-from .search import InvalidPostalCode, NoStationsForPostalCode, stations_near_postal_code
+from .search import InvalidPostalCode, NoStationsForPostalCode, format_address, stations_near_postal_code
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,7 +122,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_options()
         options = [
             SelectOptionDict(
-                label=f"{n.station.marquee} - {n.station.address}, {n.station.municipality} ({n.distance:.1f} km)",
+                label=f"{n.station.marquee} - {format_address(n.station.address)}, {format_address(n.station.municipality)} ({n.distance:.1f} km)",
                 value=str(n.station.id),
             )
             for n in self._nearby

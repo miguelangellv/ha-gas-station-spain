@@ -42,6 +42,7 @@ from .const import (
     CONF_STATIONS,
     DOMAIN,
 )
+from .search import format_address
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -288,7 +289,7 @@ class StationProductSensor(GasStationSensor):
         station = coordinator.station
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, str(coordinator.gas_station_id))},
-            name=f"{station.marquee} {station.address}" if station else str(coordinator.gas_station_id),
+            name=f"{station.marquee} {format_address(station.address)}" if station else str(coordinator.gas_station_id),
             manufacturer=station.marquee if station else None,
             entry_type=DeviceEntryType.SERVICE,
         )
@@ -298,7 +299,7 @@ class StationProductSensor(GasStationSensor):
         super()._apply(
             {
                 "price": data.get("prices", {}).get(self._product_id),
-                "address": station.address if station else None,
+                "address": format_address(station.address) if station else None,
                 "latitude": station.latitude if station else None,
                 "longitude": station.longitude if station else None,
             }

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import gzip
 from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
+import re
 
 import gas_station_spain_api as gss
 from gas_station_spain_api.gas_station import GasStation
@@ -167,3 +168,34 @@ async def stations_near_postal_code(postal_code: str, radius: float) -> list[Nea
             nearby.append(NearbyStation(station, distance))
     nearby.sort(key=lambda n: n.distance)
     return nearby
+
+
+_LOWER_WORDS = {"de", "del", "dels", "des", "la", "las", "les", "los", "el", "els", "en", "y", "i", "al", "s/n", "km", "km."}
+_ROMAN = re.compile(r"^[IVX]+$")
+_ROAD = re.compile(r"^[A-Z]{1,3}-[0-9A-Z]+$")
+
+
+def format_address(address: str) -> str:
+    """Write an address of the geoportal (all capitals) like an address.
+
+    "CARRETERA N-IIA KM. 719,4" -> "Carretera N-IIA km. 719,4",
+    "CALLE CRUZ, S/N" -> "Calle Cruz, s/n", "ANTIGA CARRETERA D'AMER" -> "Antiga Carretera d'Amer".
+    """
+    words = []
+    for index, word in enumerate(address.split()):
+        core = word.strip(",.;:()")
+        lower = word.lower()
+        if _ROAD.match(core):
+            words.append(word)
+        elif index > 0 and lower.rstrip(",;:)") in _LOWER_WORDS:
+            words.append(lower)
+        elif index > 0 and _ROMAN.match(core):
+            words.append(word)
+        elif "'" in word and index > 0:
+            head, _, tail = word.partition("'")
+            words.append(f"{head.lower()}'{tail[:1].upper()}{tail[1:].lower()}")
+        else:
+            lead = "(" if word.startswith("(") else ""
+            parts = word[len(lead) :].split("-")
+            words.append(lead + "-".join(part[:1].upper() + part[1:].lower() for part in parts))
+    return " ".join(words)
