@@ -8,14 +8,33 @@
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication",
       "unknown": "Unexpected error",
-      "server_unavailable": "The fuel prices website is not operational at this time, please try again later."
+      "server_unavailable": "The fuel prices website is not operational at this time, please try again later.",
+      "invalid_postal_code": "Enter a Spanish postal code with 5 digits.",
+      "unknown_postal_code": "This postal code is unknown, try a nearby one.",
+      "no_stations": "No gas stations (or only already added ones) within this radius."
     },
     "step": {
       "user": {
         "title": "Gas Stations of Spain",
+        "description": "How do you want to find the gas station?",
+        "menu_options": {
+          "postal_code": "By postal code (all products)",
+          "province": "By province and municipality (one product)"
+        }
+      },
+      "postal_code": {
+        "title": "Gas Stations of Spain",
+        "description": "All stations within the radius are listed, nearest first.",
         "data": {
-          "province": "Select province",
-          "product": "Select product"
+          "postal_code": "Postal code",
+          "radius": "Radius"
+        }
+      },
+      "stations": {
+        "title": "Gas Stations of Spain",
+        "description": "Each selected station is added with a sensor for every product it sells.",
+        "data": {
+          "stations": "Select gas stations"
         }
       },
       "municipality": {
@@ -36,6 +55,13 @@
           "fixed_discount": "Fixed discount",
           "percentage_discount": "Percentage discount",
           "show_in_map": "Show in map"
+        }
+      },
+      "province": {
+        "title": "Gas Stations of Spain",
+        "data": {
+          "province": "Select province",
+          "product": "Select product"
         }
       }
     }

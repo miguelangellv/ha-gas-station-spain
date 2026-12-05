@@ -8,14 +8,33 @@
       "cannot_connect": "Falha na ligação",
       "invalid_auth": "Falha na autenticação",
       "unknown": "Erro desconhecido",
-      "server_unavailable": "O site de preços de combustível não está operacional neste momento, por favor tente mais tarde."
+      "server_unavailable": "O site de preços de combustível não está operacional neste momento, por favor tente mais tarde.",
+      "invalid_postal_code": "Introduza um código postal espanhol de 5 dígitos.",
+      "unknown_postal_code": "Este código postal é desconhecido, experimente um próximo.",
+      "no_stations": "Não há postos (ou apenas os já adicionados) dentro deste raio."
     },
     "step": {
       "user": {
-        "title": "Estações de abastecimento em Espanha",
+        "title": "Postos de combustível de Espanha",
+        "description": "Como pretende encontrar o posto?",
+        "menu_options": {
+          "postal_code": "Por código postal (todos os produtos)",
+          "province": "Por província e município (um produto)"
+        }
+      },
+      "postal_code": {
+        "title": "Postos de combustível de Espanha",
+        "description": "São listados todos os postos dentro do raio, do mais próximo ao mais distante.",
         "data": {
-          "province": "Provincia",
-          "product": "Produto"
+          "postal_code": "Código postal",
+          "radius": "Raio"
+        }
+      },
+      "stations": {
+        "title": "Postos de combustível de Espanha",
+        "description": "Cada posto selecionado é adicionado com um sensor para cada produto que vende.",
+        "data": {
+          "stations": "Selecione os postos"
         }
       },
       "municipality": {
@@ -36,6 +55,13 @@
           "fixed_discount": "Desconto Fixo",
           "percentage_discount": "Percentagem de desconto",
           "show_in_map": "Mostrar no mapa"
+        }
+      },
+      "province": {
+        "title": "Estações de abastecimento em Espanha",
+        "data": {
+          "province": "Provincia",
+          "product": "Produto"
         }
       }
     }

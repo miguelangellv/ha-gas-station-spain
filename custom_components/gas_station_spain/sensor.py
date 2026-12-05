@@ -22,9 +22,15 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+import aiohttp
 import gas_station_spain_api as gss
+from gas_station_spain_api import GasStationServerUnavailableException
+from gas_station_spain_api.gas_station import GasStation, Product
 
 from .const import (
     CONF_STATION,
@@ -33,13 +39,19 @@ from .const import (
     CONF_FIXED_DISCOUNT,
     CONF_PERCENTAGE_DISCOUNT,
     CONF_SHOW_IN_MAP,
+    CONF_STATIONS,
+    DOMAIN,
 )
+from .search import format_address
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     """Gas Station Spain sensor setup."""
+    if CONF_STATIONS in entry.data:
+        await _async_setup_stations(hass, entry, async_add_entities)
+        return
     show_in_map = entry.data[CONF_SHOW_IN_MAP]
     product_id = int(entry.data[CONF_PRODUCT])
     gas_station_id = int(entry.data[CONF_STATION])
@@ -162,9 +174,10 @@ class GasStationSensor(CoordinatorEntity, SensorEntity, RestoreEntity):
         if self.coordinator.data is None:
             _LOGGER.debug("No data available from coordinator yet")
             return
+        self._apply(self.coordinator.data)
 
-        data = self.coordinator.data
-
+    def _apply(self, data: Mapping[str, Any]) -> None:
+        """Take price and station data from the coordinator."""
         # Solo actualizar si tenemos un precio válido
         if data.get("price") is not None:
             self._state = (data["price"] - self._fixed_discount) * (1.0 - self._percentage_discount / 100.0)
@@ -194,3 +207,100 @@ class GasStationSensor(CoordinatorEntity, SensorEntity, RestoreEntity):
     @property
     def suggested_display_precision(self) -> int | None:
         return 4
+
+
+async def _async_setup_stations(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+    """One device per station, one sensor per product the station sells."""
+    registry = er.async_get(hass)
+    registered: dict[str, set[int]] = {}
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        station_id, _, product_id = (entity.unique_id or "").partition("_")
+        if product_id.isdigit():
+            registered.setdefault(station_id, set()).add(int(product_id))
+    products = {p.id: p for p in gss.get_products()}
+    sensors = []
+    for station_id in entry.data[CONF_STATIONS]:
+        coordinator = StationCoordinator(hass, entry, int(station_id))
+        try:
+            await coordinator.async_config_entry_first_refresh()
+        except ConfigEntryNotReady as err:
+            # Keep the products already known, prices follow with the next update
+            _LOGGER.warning("Could not fetch initial data for station=%s: %s", station_id, err)
+        prices = (coordinator.data or {}).get("prices", {})
+        for product_id in sorted(set(prices) | registered.get(str(station_id), set())):
+            if product_id in products:
+                sensors.append(StationProductSensor(entry, coordinator, products[product_id]))
+    async_add_entities(sensors)
+
+
+RETRY_MINUTES = 15
+
+
+class StationCoordinator(DataUpdateCoordinator):
+    """All prices of one station."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, gas_station_id: int):
+        super().__init__(
+            hass=hass,
+            logger=_LOGGER,
+            config_entry=entry,
+            name=f"Gas Station {gas_station_id}",
+            update_interval=timedelta(hours=UPDATE_INTERVAL),
+        )
+        self.gas_station_id = gas_station_id
+        self.station: GasStation | None = None
+        self._server_unavailable = False
+
+    async def _async_update_data(self):
+        try:
+            if self.station is None:
+                self.station = await gss.get_gas_station(self.gas_station_id)
+            prices = await gss.get_prices(self.gas_station_id)
+        except (GasStationServerUnavailableException, aiohttp.ClientError, TimeoutError) as err:
+            # The website is down now and then (often at night): keep the last
+            # prices, log it once and try again sooner than usual.
+            if not self._server_unavailable:
+                self._server_unavailable = True
+                _LOGGER.warning("Prices of station=%s not available, keeping the last prices: %s", self.gas_station_id, err)
+            self.update_interval = timedelta(minutes=RETRY_MINUTES)
+            return self.data or {"prices": {}}
+        if self._server_unavailable:
+            self._server_unavailable = False
+            _LOGGER.info("Prices of station=%s are available again", self.gas_station_id)
+        self.update_interval = timedelta(hours=UPDATE_INTERVAL)
+        return {"prices": prices}
+
+
+class StationProductSensor(GasStationSensor):
+    """Price of one product in a station added by postal code."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, entry: ConfigEntry, coordinator: StationCoordinator, product: Product):
+        super().__init__(
+            product.name,
+            f"{coordinator.gas_station_id}_{product.id}",
+            entry.data[CONF_FIXED_DISCOUNT],
+            entry.data[CONF_PERCENTAGE_DISCOUNT],
+            entry.data[CONF_SHOW_IN_MAP],
+            coordinator,
+        )
+        self._product_id = product.id
+        station = coordinator.station
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, str(coordinator.gas_station_id))},
+            name=f"{station.marquee} {format_address(station.address)}" if station else str(coordinator.gas_station_id),
+            manufacturer=station.marquee if station else None,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    def _apply(self, data: Mapping[str, Any]) -> None:
+        station = self.coordinator.station
+        super()._apply(
+            {
+                "price": data.get("prices", {}).get(self._product_id),
+                "address": format_address(station.address) if station else None,
+                "latitude": station.latitude if station else None,
+                "longitude": station.longitude if station else None,
+            }
+        )
